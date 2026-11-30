@@ -3,6 +3,8 @@
 ## 공식 자료
 - [DAGitty 공식 웹사이트](https://dagitty.net/)
 - [DAGitty 공식 사용자 매뉴얼 3.x (PDF)](https://www.dagitty.net/manual-3.x.pdf)
+- [공식사용자메뉴얼 번역-한국어 (pdf)] ([DAGITTY메뉴얼번역.pdf](https://github.com/user-attachments/files/35630533/DAGITTY.pdf)
+)
 
 ## 실습 그래프 공유 링크
 실제 실습한 그래프의 공유 URL은 이곳에 추가합니다.

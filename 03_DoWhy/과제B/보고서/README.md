@@ -13,6 +13,9 @@
 - 새 `taskB.ipynb`의 pandas 로드: `(20000, 4)` 및 첫 5행 정상 출력.
 - 데이터 검증은 에이전트가 맡아 수행했으므로 상세 조사 대상에서 제외.
 
+![과제 B 데이터 불러오기 확인](images/2026-12-15_00_data_load.webp)
+
+
 ## 1. Model
 
 ### 1-1. DAG 설정 및 Model 실행
@@ -23,6 +26,9 @@
 - `CausalModel(data=df, treatment="T", outcome="Y", graph=dag)` 실행 후 `model.view_model()`에서 의도한 DAG가 정상 표시됨.
 - `TqdmWarning: IProgress not found`가 나타났으나 시각화는 정상 완료.
 - Model 생성 당시 누락된 F로 인한 식별 불가나 인과구조 오류를 직접 지적하는 안내는 확인되지 않음.
+
+![과제 A와 과제 B의 Model DAG 출력 비교](images/2026-12-15_01_model_comparison.webp)
+
 
 ### 1-2. Model 출력에 대한 사용자 판단
 
@@ -49,6 +55,9 @@
 - 개별 p-value는 기본 출력에 없었음. 검사 소요는 화면에 각각 약 0.1초로 표시됨.
 - **해석에 주의:** 여기서 `True`는 검사한 독립 관계에 대한 판정이지, 미관측 교란 F가 없다는 증명이 아님.
 
+![과제 B의 DAG–데이터 양립성 검사 k=1, k=2](images/2026-12-15_02_graph_refute_k1_k2.webp)
+
+
 ### 2-2. 추가 비교: 데이터에는 F가 있지만 DAG에는 F가 없는 경우
 
 - 사용자 추가 실험: 과제 A 데이터(`F,S,A,T,Y`)와 과제 B DAG(`A→T,S→Y,T→Y`)를 결합한 `model2` 생성, `model2.refute_graph(k=1)`.
@@ -57,6 +66,9 @@
 - 사용자가 확인한 점: **데이터에는 있지만 DAG에 없는 변수에 대한 경고가 나타나도, F 관련 독립 관계가 자동으로 검사 목록에 추가되지는 않음.**
 - `Pygraphviz cannot be loaded` 메시지 후에도 검사가 진행됨. 해당 메시지는 그래프 시각화 의존성 관련 로그임.
 - 사후 해석: 입력 DAG에 없는 F의 존재/영향을 양립성 검사 통과만으로 배제할 수 없음.
+
+![과제 A 데이터와 과제 B DAG를 결합한 추가 양립성 검사](images/2026-12-15_03_graph_extra_F.webp)
+
 
 ## 3. Identify
 
@@ -77,6 +89,9 @@ F가 데이터와 DAG에 모두 없는 상태에서 `model.identify_effect()` �
 - 화면이 **그 가정이 실제 데이터 생성 과정에서 성립하는지 검증하거나**, 구체적으로 누락된 F가 가정을 위반할 수 있다고 안내하는 내용은 확인하지 못함.
 - Frontdoor에서 사용할 변수가 없다는 문구는 '모든 식별 방법에서 인과효과 식별 불가'라는 메시지가 아님.
 
+![과제 B Identify 식별식 및 가정 출력](images/2026-12-15_04_identify_estimands.webp)
+
+
 ### 3-2. 조정집합·도구변수 직접 확인
 
 ```python
@@ -86,6 +101,9 @@ identified_estimand.get_general_adjustment_variables()    # []
 ```
 
 IV의 `['A']`는 조정변수가 아닌 도구변수 목록임.
+
+![과제 B 조정집합과 도구변수 출력](images/2026-12-15_05_identify_sets.webp)
+
 
 ### 3-3. 조정집합에 대한 사용자 판단
 
@@ -111,6 +129,19 @@ IV의 `['A']`는 조정변수가 아닌 도구변수 목록임.
 | IPW | 실패 | — | — | 조정할 공통원인 없음 |
 | Linear Regression | 성공 | 약 `+0.191093` | 약 `4.40e-54` | 출력의 realized estimand에 `Y~T+S` 표시 |
 
+#### GLM 추정 출력
+
+![과제 B GLM 추정값 출력](images/2026-12-15_06_estimate_glm.webp)
+
+#### IPW 실행 오류
+
+![과제 B IPW 오류 화면](images/2026-12-15_07_estimate_ipw_error.webp)
+
+#### Linear Regression 추정 출력
+
+![과제 B 선형회귀 추정값 출력](images/2026-12-15_08_estimate_regression.webp)
+
+
 IPW 원문 오류:
 
 ```text
@@ -123,17 +154,3 @@ No common causes/confounders present. Propensity score based methods are not app
 - IPW 오류는 **현재 선언한 DAG에서 조정할 공통원인이 없다는 이유**로 발생한 것이며, 실제 숨겨진 교란 F를 탐지했다는 의미는 아님.
 - 현재 단계에서는 사용자의 **GLM·Regression 숫자에 대한 당시 판단, IPW 오류 이해, 숫자를 신뢰하면 안 된다는 것을 화면만으로 알 수 있었는지**를 추가 조사하지 않았음.
 - **이 항목은 후속 실습에서 다시 다듬을 예정. 원인을 추측하거나 조사가 끝난 것으로 표시하지 않음.**
-
-### 스크린샷 증거 목록
-
-1. 데이터 불러오기 — `image.webp`
-2. 과제 A/B Model 비교 — `image(1).webp`
-3. B `refute_graph(k=1,k=2)` — `image(2).webp`
-4. A 데이터 + B DAG 추가 비교 — `image(3).webp`
-5. Identify 식별식 출력 — `image(4).webp`
-6. Identify 조정집합 확인 — `image(5).webp`
-7. Estimate GLM — `image(6).webp`
-8. Estimate IPW 오류 — `image(7).webp`
-9. Estimate Regression — `image(8).webp`
-
-> 증거 이미지는 사용자가 채팅에 보낸 원본 스크린샷을 기준으로 관리. 이미지 파일의 GitHub 업로드가 확인될 때까지 이미지 링크를 임의로 만들지 않음.

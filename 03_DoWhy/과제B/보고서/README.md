@@ -306,6 +306,39 @@ IPW는 Estimate 단계에서 오류가 발생하여 추정값을 얻지 못하�
 
 ![Placebo Treatment 실행 결과 (GLM 및 Linear Regression)](images/2026-12-17_09_refute_placebo.webp)
 
+#### Placebo Treatment 검증 결과 및 사용자 판단
+
+**실제 실행 결과**
+
+| 과제 | 추정 방법 | Estimated effect | New effect | p-value |
+|---|---|---:|---:|---:|
+| A | GLM | 0.073292 | -0.001901 | 0.68 |
+| A | IPW | 0.078330 | -0.111165 | 0.00 |
+| A | Linear Regression | 0.078949 | -0.001903 | 0.70 |
+| B | GLM | 0.191093 | -0.001927 | 0.70 |
+| B | IPW | 실행 불가 | — | — |
+| B | Linear Regression | 0.191093 | -0.001927 | 0.70 |
+
+**사용자의 결과 해석 (2026-12-18 기록)**
+
+과제 A에서 이미 진행했던 검증 방법이었으므로, 이번 과제 B의 결과를 보고 검증을 통과했다고 생각하였다.
+
+DoWhy의 출력에서 검증 통과 여부를 설명해 주어서 판단한 것은 아니며, 이전에 공부했던 내용을 바탕으로 판단하였다.
+
+결과를 확인할 때 p-value가 0.70으로 출력된 것을 보고 검증을 통과했다고 생각하였으며, `New effect`에 대해서는 처음에 별도로 해석하지 않았다.
+
+다만 Placebo Treatment는 가짜 처치변수의 효과를 추정하는 검증 방식이며, 가짜 처치변수의 효과가 0에 가까워야 한다는 사실은 이미 알고 있었다.
+
+따라서 `New effect`의 값을 다시 확인하였을 때에도 해당 결과를 이해할 수 있었다.
+
+**추가 확인**
+
+사용자의 해석이 올바른지 확인하기 위해 ChatGPT에 검토를 요청하였다.
+
+DoWhy의 공식 문서와 내부 소스코드를 확인한 결과, Placebo Treatment 검증은 가짜 처치변수의 추정 효과를 기준값 0과 비교하는 방식임을 확인하였다.
+
+이번 과제 B에서는 `New effect`가 약 -0.001927이고 p-value가 0.70이므로, 검증을 통과하였다는 사용자의 판단은 타당하였다.
+
 ![Data Subset 실행 결과 (GLM 및 Linear Regression)](images/2026-12-17_10_refute_data_subset.webp)
 
 ![Random Common Cause 실행 결과 (GLM 및 Linear Regression)](images/2026-12-17_11_refute_random_common_cause.webp)

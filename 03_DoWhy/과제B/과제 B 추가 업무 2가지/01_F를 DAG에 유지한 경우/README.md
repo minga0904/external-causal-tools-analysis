@@ -24,6 +24,10 @@ or higher for additional details.
 
 데이터에 존재하지 않는 변수 1개를 미관측 변수로 간주한다는 안내가 제공되었다.
 
+![Model 실행 코드 및 F가 포함된 DAG](images/2026-12-21_00_model_unobserved_F.webp)
+
+*Model 최초 실행 화면: F를 포함한 DAG와 경고 출력. 경고 전문은 위 텍스트에 기록함.*
+
 ## 2. 사용자의 경고 메시지 해석 및 사전 지식 요구
 
 사용자는 해당 경고 메시지를 통해 자신이 입력한 DAG에 데이터에 존재하지 않는 변수가 포함되어 있다는 사실을 이해하였다.
@@ -172,6 +176,10 @@ No such variable(s) found!
 Estimand name: general_adjustment
 No such variable(s) found!
 ```
+
+![Identify 실행 및 Backdoor 식별 실패 결과](images/2026-12-21_01_identify_no_info.webp)
+
+*INFO 로그를 숨긴 상태의 Identify 실행 결과.*
 
 | 식별 방법 | 출력 결과 |
 |---|---|
@@ -341,3 +349,197 @@ INFO 설정 이후 도구변수, Frontdoor 변수, 조정집합의 존재 여부
 **로깅 설정 이후의 추가 관찰**
 
 > INFO 설정 이후 Identify를 다시 실행하였으나, 이번 실험에서 궁금했던 부분에 대해서는 이전 결과와 정보 제공 수준에 차이가 없다고 판단했음.
+
+---
+
+# Estimate — 인과효과 추정
+
+**기록일: 2026-12-21**
+
+## 1. Backdoor 추정 실행 및 결과
+
+미관측 교란변수 F가 DAG에 포함되어 Backdoor 식별에 실패한 상태에서 GLM과 Linear Regression을 이용한 추정을 시도하였다.
+
+Identify 단계에서 식별 실패에 대한 경고가 제공되었으나, 이후 Estimate 단계의 실행이 가능한지, 추정값이 반환되는지 확인하였다.
+
+### 추정 방법별 실행 결과
+
+| 추정 방법 | 실행 결과 | 추정값 반환 여부 |
+|---|---|---|
+| Backdoor GLM | 추정 실패 | X |
+| Backdoor Linear Regression | 추정 실패 | X |
+| IPW | 실행 제외 | - |
+| IV | 추후 별도 실험 예정 | - |
+
+IPW는 기존 과제 B에서 Backdoor 조정변수가 빈 목록인 경우 성향점수 가중치 추정기가 적용되지 않는 것을 확인하였으며, 이번 실험에서는 Backdoor 식별식 자체가 존재하지 않으므로 실행하지 않았다.
+
+IV는 Identify 단계에서 A가 도구변수로 식별되었으나, 이번 단계에서는 Backdoor 추정의 실행 결과만 확인하였다. A를 이용한 도구변수 추정은 이후 별도의 실험에서 진행할 예정이다.
+
+![IPW 제외 및 IV 추정 보류에 대한 실습 기록](images/2026-12-21_02_estimate_ipw_iv_notes.webp)
+
+*IPW 실행 제외 및 IV 추정 보류에 대한 실습 노트.*
+
+### GLM 및 Linear Regression 추정 결과
+
+두 추정 방법에서 동일한 오류 메시지가 출력되었다.
+
+```text
+ERROR:dowhy.causal_estimator:No valid identified estimand available.
+Estimation failed! No relevant identified estimand available for this estimation method
+```
+
+![GLM 및 Linear Regression 추정 실패 결과](images/2026-12-21_03_estimate_backdoor_no_info.webp)
+
+*INFO 로그를 숨긴 상태의 GLM 및 Linear Regression 실행 코드와 오류 메시지.*
+
+Identify 단계에서 Backdoor 식별에 실패하였더라도 Estimate 코드를 실행하는 것은 가능하였다.
+
+그러나 유효한 식별식이 존재하지 않는다는 오류 메시지가 제공되었으며, 추정값은 반환되지 않았다.
+
+**@@ Identify 단계에서 Backdoor 식별에 실패한 경우에도 Estimate 코드의 실행은 가능하였으나, 오류 메시지가 제공되었으며 실제 추정값은 반환되지 않았다. @@**
+
+## 2. 기존 과제 B와의 추정 결과 비교
+
+| 비교 항목 | 기존 과제 B | 이번 실험 |
+|---|---|---|
+| 데이터 내 F 존재 여부 | X | X |
+| DAG 내 F 존재 여부 | X | O |
+| Backdoor 식별 | 가능 | 불가능 |
+| Backdoor GLM 추정 | 가능 | 불가능 |
+| Backdoor Linear Regression 추정 | 가능 | 불가능 |
+| 추정값 반환 여부 | O | X |
+
+기존 과제 B에서는 F가 데이터와 DAG에 모두 존재하지 않았으며, Backdoor 식별 및 추정이 가능하였다.
+
+이번 실험에서는 F가 데이터에 존재하지 않지만 DAG에 포함되어 있었다. Identify 단계에서 Backdoor 식별에 실패하였으며, 이후 Estimate 단계에서도 유효한 식별식이 존재하지 않는다는 오류 메시지와 함께 추정에 실패하였다.
+
+기존 과제 B와 달리 Backdoor 식별에 실패한 상태에서는 GLM 및 Linear Regression을 이용한 추정값을 얻을 수 없음을 확인하였다.
+
+## 3. 추정 실패 메시지에 대한 사용자 해석
+
+사용자는 Estimate 단계에서 제공된 오류 메시지를 통해 유효한 식별식이 존재하지 않아 추정에 실패했다는 사실을 확인할 수 있었다.
+
+Identify 단계에서의 경험을 바탕으로 추정 실패 역시 DAG에서부터 이어진 문제로 해석해야 할 것으로 추측하였다.
+
+그러나 오류 메시지만으로는 기존 과제 B와 이번 실험의 추정 결과가 달라진 구체적인 원인을 해석하기에 정보가 부족하다고 판단하였다.
+
+Identify 단계에서는 AI 에이전트의 도움을 받아 식별 실패 원인을 해석하였으나, 이번 Estimate 단계에서는 해당 추측의 정확성을 확인하기 위한 별도의 조사나 AI 도움 요청을 진행하지 않았다.
+
+### Identify와 Estimate 단계의 정보 제공 비교
+
+| 제공 정보 | Identify | Estimate |
+|---|---|---|
+| 실패 여부 | 제공 | 제공 |
+| 직접적인 실패 내용 | 조정집합 식별 실패 | 유효한 식별식 부재 |
+| 미관측 변수 F와 실패의 관계 | 제공되지 않음 | 제공되지 않음 |
+| 기존 과제 B와 결과가 달라진 구체적인 원인 | 제공되지 않음 | 제공되지 않음 |
+
+### 사용자의 독립적인 해석 수준
+
+| 분석 항목 | 확인 결과 |
+|---|---|
+| Backdoor 추정 실패 인식 | 가능 |
+| 유효한 식별식이 존재하지 않는다는 사실 인식 | 가능 |
+| 기존 과제 B와 추정 결과의 차이 인식 | 가능 |
+| Identify 실패와 Estimate 실패의 관련성 | 추측 가능 |
+| DAG 내 미관측 변수 F와 추정 실패의 구체적인 관계 | 별도 검증하지 않음 |
+| AI 도움 요청 | 진행하지 않음 |
+
+**@@ Identify와 Estimate 단계 모두 실패 여부에 대한 메시지는 제공되었으나, 기존 과제 B와 이번 실험의 결과 차이를 DAG의 구성과 연결하여 해석하기에 필요한 정보는 부족하다고 판단하였다. @@**
+
+## 4. 로깅 설정에 따른 추가 정보 확인
+
+Identify 단계와 동일하게 Estimate 단계에서도 INFO 로그를 활성화하여 추정 실패의 원인에 대한 추가적인 정보가 제공되는지 확인하였다.
+
+### INFO 설정 이후 GLM 추정 결과
+
+```text
+INFO:dowhy.causal_model:generalized_linear_model
+INFO:dowhy.causal_estimator:INFO: Using Generalized Linear Model Estimator
+ERROR:dowhy.causal_estimator:No valid identified estimand available.
+Estimation failed! No relevant identified estimand available for this estimation method
+```
+
+### INFO 설정 이후 Linear Regression 추정 결과
+
+```text
+INFO:dowhy.causal_model:linear_regression
+INFO:dowhy.causal_estimator:INFO: Using Linear Regression Estimator
+ERROR:dowhy.causal_estimator:No valid identified estimand available.
+Estimation failed! No relevant identified estimand available for this estimation method
+```
+
+![INFO 설정 이후 GLM 및 Linear Regression 추정 결과](images/2026-12-21_04_estimate_backdoor_info.webp)
+
+*INFO 설정 이후 GLM 및 Linear Regression 실행 코드와 추가 로그.*
+
+### 로깅 설정 전후 정보 제공 비교
+
+| 제공 정보 | 최초 실행 | INFO 설정 이후 |
+|---|:---:|:---:|
+| 추정 실패 여부 | O | O |
+| 유효한 식별식 부재 | O | O |
+| 사용된 추정 방법에 대한 로그 | X | O |
+| 사용된 추정기에 대한 로그 | X | O |
+| 유효한 식별식이 존재하지 않는 구체적인 이유 | X | X |
+| 미관측 변수 F와 추정 실패의 관계 | X | X |
+| 기존 과제 B와 추정 결과가 달라진 이유 | X | X |
+
+INFO 설정 이후 사용된 추정 방법 및 추정기에 대한 정보가 추가적으로 제공되었다.
+
+그러나 해당 정보는 사용자가 추정 코드를 작성하는 과정에서 이미 직접 지정한 내용이었다.
+
+추정 실패에 대한 오류 메시지는 기존과 동일하였으며, 유효한 식별식이 존재하지 않는 구체적인 이유에 대한 추가적인 설명은 제공되지 않았다.
+
+전체적인 로그 정보량은 증가하였으나, 사용자가 필요로 했던 추정 실패 원인에 대한 정보 제공 수준에는 실질적인 차이가 없었다.
+
+### Model, Identify, Estimate 단계의 로깅 설정 효과 비교
+
+| 비교 항목 | Model | Identify | Estimate |
+|---|---|---|---|
+| 최초 실행 | 미관측 변수 존재 안내 | 조정집합 식별 실패 안내 | 유효한 식별식 부재 안내 |
+| INFO 설정 이후 추가 정보 | 미관측 변수의 이름 및 목록 | 식별 방법별 변수 및 조정집합 관련 정보 | 사용된 추정 방법 및 추정기 |
+| 사용자가 필요로 했던 정보 | 어떤 변수가 미관측 변수인지 | 왜 조정집합 식별에 실패했는지 | 왜 유효한 식별식이 존재하지 않으며 추정에 실패했는지 |
+| INFO 설정을 통한 의문 해결 | 가능 | 불가능 | 불가능 |
+
+**@@ Model 단계에서는 로깅 설정을 통해 사용자가 필요로 하는 정보를 추가로 확인할 수 있었으나, Identify와 Estimate 단계에서는 INFO 설정 이후에도 사용자가 궁금해했던 실패 원인을 해석하는 데 필요한 정보가 추가적으로 제공되지 않았다. @@**
+
+## 5. 실습 과정에서 발생한 추가적인 의문
+
+Backdoor 식별 실패 이후 추정에도 실패하는 것을 확인하는 과정에서 다음과 같은 의문이 발생하였다.
+
+- 미관측 변수 U를 DAG에 포함하면 항상 현재와 같이 추정이 불가능한 것인지.
+- 그렇다면 DoWhy를 이용하는 사람은 미관측 변수 U를 DAG에 표시하지 못하고 Refute 단계에서만 미관측 교란변수의 영향을 확인할 수 있는 것인지.
+- 해당 의문을 해결하기 위해 추가적인 조사가 필요한 것인지.
+
+해당 의문은 이번 실험 과정에서 발생한 것으로, 별도의 조사 및 검증은 진행하지 않았다.
+
+## 6. 사용자 발언 원문
+
+**추정 실패에 대한 관찰**
+
+> Backdoor GLM 및 Linear Regression 추정을 시도하였으나 추정이 진행되지 않음을 확인할 수 있었음.
+>
+> 해당 실험에서는 이전 실험과 달리 식별이 불가능한 상황이 추정 단계까지 이어졌음.
+
+**미관측 변수에 대한 추가적인 의문**
+
+> 미관측 변수 U가 그래프에 포함되면 항상 현재와 같이 추정이 불가능한 것인지에 대한 의문이 발생했음.
+>
+> 그렇다면 DoWhy를 이용하는 사람은 U를 그래프에 표시하지 못하고 Refute 단계에서만 미관측 교란변수의 영향을 확인할 수 있는 것인지 판단하기 어려웠음.
+>
+> 해당 의문을 해결하기 위해 추가적인 조사가 필요한 것인지에 대해서도 판단하기 어려웠음.
+
+**추정 실패 메시지에 대한 해석**
+
+> 추정 실패 역시 Identify 단계와 마찬가지로 DAG에서부터 이어진 문제로 해석해야 할 것으로 생각했음.
+>
+> 그러나 오류 메시지만으로는 기존 과제 B와 이번 실험의 추정 결과가 달라진 이유를 해석하기에 필요한 정보가 부족하다고 판단했음.
+>
+> 이전 Identify 단계에서 느꼈던 정보 부족과 유사하다고 판단했음.
+>
+> 실제로 추정 실패의 원인이 식별 실패의 원인과 동일한 것인지에 대해서는 에이전트를 통해 질문하지 않았음.
+
+**로깅 설정 이후의 추가 관찰**
+
+> INFO 설정 이후에도 추정 실패의 원인을 해석하는 데 필요한 추가적인 정보는 제공되지 않았다고 판단했음.

@@ -389,7 +389,7 @@ Model과 DAG–데이터 양립성 검사에서 잘못된 DAG에 대한 문제�
 
 ## 2. F를 매개변수로 선언한 경우
 
-**기록일: 2026년 12월 24일**
+**기록일: 2026년 12월 22일**
 
 ### 명세서 요구 사항
 
@@ -424,7 +424,7 @@ model = CausalModel(data=df, treatment="T", outcome="Y", graph=dag)
 model.view_model()
 ```
 
-![실험 ② Model 실행 및 수정된 DAG](images/2026-12-24_02_model.webp)
+![실험 ② Model 실행 및 수정된 DAG](images/2026-12-22_02_model.webp)
 
 이전 실험과 동일하게 그래프가 정상적으로 출력되었으며, 수정된 DAG의 적절성에 대한 별도의 경고나 안내는 확인되지 않았음. 스크린샷의 tqdm 환경 경고는 DAG의 적절성에 관한 경고가 아님. 이전 조사와 중복되므로 간략하게 기록함.
 
@@ -455,7 +455,7 @@ print(result)
 plot_evaluation_results(result)
 ```
 
-![기본 falsify_graph 검사 결과 및 순열 비교 그래프](images/2026-12-24_03_falsify_default.webp)
+![기본 falsify_graph 검사 결과 및 순열 비교 그래프](images/2026-12-22_03_falsify_default.webp)
 
 ```python
 g_given = model._graph._graph.copy()
@@ -466,7 +466,7 @@ result_with_suggestions = falsify_graph(
 print(result_with_suggestions)
 ```
 
-![suggestions=True 검사 결과](images/2026-12-24_04_falsify_suggestions.webp)
+![suggestions=True 검사 결과](images/2026-12-22_04_falsify_suggestions.webp)
 
 | 항목 | 기본 검사 | 엣지 제안 검사 |
 |---|---:|---:|
@@ -512,11 +512,11 @@ F는 원래 T에 영향을 주는 교란변수이므로 화살표 방향을 변�
 
 F가 교란변수에서 매개변수로 변경된 경우, T와 Y에 대한 F의 관계만 볼 것이 아니라 A 등 다른 변수와 새롭게 성립하는 조건부 독립 관계도 확인해야 한다.
 
-![정상 DAG 일부: A → T ← F](images/2026-12-24_06_original_a_t_f.webp)
+![정상 DAG 일부: A → T ← F](images/2026-12-22_06_original_a_t_f.webp)
 
 정상 DAG의 A → T ← F에서는 T를 조건으로 설정하면 충돌점이 열리므로 A와 F 사이에 의존성이 생길 수 있다.
 
-![수정 DAG 일부: A → T → F](images/2026-12-24_05_modified_a_t_f.webp)
+![수정 DAG 일부: A → T → F](images/2026-12-22_05_modified_a_t_f.webp)
 
 수정 DAG의 A → T → F에서는 T를 조건으로 설정하면 경로가 차단된다. 따라서 수정 DAG는 A와 F가 T를 조건으로 독립이라는 관계를 함의한다.
 

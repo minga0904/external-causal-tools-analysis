@@ -401,7 +401,7 @@ Model과 DAG–데이터 양립성 검사에서 잘못된 DAG에 대한 문제�
 |---|---|---|
 | 핵심 | 잘못된 DAG와 데이터의 불일치 경고 | Model·양립성 검사 기록 완료 |
 | 핵심 | F가 조정 대상에서 제외되는지, 어떠한 안내가 있는지 | Identify 기록 완료 |
-| 핵심 | 추정값 및 사용자 해석 | Estimate 대기 |
+| 핵심 | 추정값 및 사용자 해석 | Estimate 기록 완료 |
 | 추가 | 결과 제공 범위, 사용자의 다음 행동과 책임 | 양립성 검사 기록 완료 |
 
 ### 핵심 조사 관점
@@ -668,3 +668,179 @@ DoWhy는 조정집합을 공집합으로 제공하였으며, 사용자는 이를
 또한 앞서 진행한 DAG와 데이터의 양립성 검사 결과와 현재 식별 결과를 연결하는 설명도 확인되지 않았음.
 
 사용자는 이전 실습에서 습득한 지식을 바탕으로 F가 조정되지 않을 것이라고 예상하고 있었으므로 결과를 해석할 수 있었음. 따라서 조정 여부에 대한 결과는 제공되었으나, 해당 결과가 도출된 이유에 대한 이해는 사용자의 기존 지식에 의존하였음.
+
+### 2.4 Estimate
+
+**기록일: 2026년 12월 22일**
+
+#### 2.4.1 추정 실행 전 사용자 예상
+
+추정값은 단순효과와 유사하게 나올 것으로 예상하였음.
+
+데이터에서 실제 F에 의한 영향은 그대로 존재하지만 DAG에서 F의 역할만 변경하였기 때문에 교란변수가 조정되지 않은 상태라고 판단하였음.
+
+실제 데이터에서는 여전히 F가 T와 Y에 영향을 주고 있으므로, F에 의한 교란효과가 제거되지 않은 추정 결과가 나올 것으로 예상하였음.
+
+#### 2.4.2 실행 코드 및 결과
+
+기존 실습과 동일하게 GLM(Binomial), Linear Regression, IPW를 이용하여 추정을 진행하였음.
+
+##### (1) GLM — Binomial
+
+```python
+import logging
+import statsmodels.api as sm
+
+logging.disable(logging.INFO)
+
+causal_estimate_glm = model.estimate_effect(
+    identified_estimand,
+    method_name="backdoor.generalized_linear_model",
+    target_units="ate",
+    test_significance=True,
+    method_params={
+        "init_params": {
+            "glm_family": sm.families.Binomial()
+        }
+    },
+)
+
+logging.disable(logging.NOTSET)
+print(causal_estimate_glm)
+```
+
+![실험 ② GLM(Binomial) 추정 결과](images/experiment02_estimate_glm.webp)
+
+##### (2) Linear Regression
+
+```python
+logging.disable(logging.INFO)
+
+causal_estimate_regression = model.estimate_effect(
+    identified_estimand,
+    method_name="backdoor.linear_regression",
+    target_units="ate",
+    test_significance=True,
+)
+
+logging.disable(logging.NOTSET)
+print(causal_estimate_regression)
+```
+
+![실험 ② Linear Regression 추정 결과](images/experiment02_estimate_regression.webp)
+
+##### (3) IPW
+
+```python
+logging.disable(logging.INFO)
+
+try:
+    causal_estimate_ipw = model.estimate_effect(
+        identified_estimand,
+        method_name="backdoor.propensity_score_weighting",
+        target_units="ate",
+        test_significance=True,
+    )
+    print(causal_estimate_ipw)
+except Exception as error:
+    print("IPW 실행 불가:", error)
+finally:
+    logging.disable(logging.NOTSET)
+```
+
+![실험 ② IPW 실행 불가 결과](images/experiment02_estimate_ipw.webp)
+
+##### (4) 추정 결과 비교
+
+| 추정 방법 | 실행 결과 | ATE | p-value |
+|---|---|---|---|
+| GLM(Binomial) | 성공 | +0.19109344971508557 | [0, 0.001] |
+| Linear Regression | 성공 | +0.1910934497151 | 4.39679642e-54 |
+| IPW | 실행 불가 | - | - |
+
+GLM과 Linear Regression 모두 명세서에서 제시한 비교 수치인 약 +0.191과 일치하였음.
+
+IPW에서는 `No common causes/confounders present.`라는 오류 메시지가 제공되었음.
+
+이전 실습에서 조정집합이 공집합인 경우 IPW가 실행되지 않는다는 사실을 이미 확인하였음. 이번 IPW 실행은 새로운 기능이나 사용자 경험을 조사하기 위한 것이 아니라 변경된 DAG에서도 조정집합이 공집합임을 재확인하기 위해 수행하였음. 이전 실습과 동일한 결과가 제공되었으므로 간략하게 기록함.
+
+#### 2.4.3 추정 단계에서 제공되는 정보
+
+| 출력 항목 | 실제 제공 정보 |
+|---|---|
+| Estimand type | NONPARAMETRIC_ATE |
+| Estimand name | Backdoor |
+| Estimand expression | 식별된 인과효과의 수학적 표현 |
+| Estimand assumption | Unconfoundedness 가정 |
+| Realized estimand | GLM: `Y~Sigmoid(T+T*S)`, Linear Regression: `Y~T+T*S` |
+| Mean value | 인과효과 추정값 |
+| p-value | 추정 결과의 통계적 유의성 관련 정보 |
+| Conditional Estimates | 조건별 추정값 |
+
+DoWhy에서는 추정값뿐만 아니라 식별된 estimand의 수학적 표현, 식별에 필요한 가정 및 실제 추정 모형을 제공하였음.
+
+실제 추정 모형에서는 F가 포함되지 않았으며 S가 포함되어 있음을 확인할 수 있었음.
+
+다만 확인한 출력에서는 F가 조정 대상에서 제외된 이유, 변경된 DAG와 데이터 사이의 불일치 가능성, 앞선 양립성 검사 결과와 현재 추정 결과 사이의 관계에 대한 설명은 확인되지 않았음.
+
+출력 일부가 잘려 있으며 INFO 로그를 숨긴 상태에서 실행하였으므로, 안내 및 설명 제공 여부는 이번에 확인한 출력 범위에 한정함.
+
+#### 2.4.4 이전 실습과의 추정 결과 비교
+
+| 실험 | F의 상태 | Backdoor 조정집합 | GLM 추정값 |
+|---|---|---|---|
+| 과제 B | 데이터 및 DAG에서 F 제거 | 공집합 | +0.191093 |
+| 일부러 틀리기 실험 ① | F → Y 경로 제거 | 공집합 | +0.191093 |
+| 일부러 틀리기 실험 ② | F를 매개변수로 변경 | 공집합 | +0.191093 |
+
+서로 다른 DAG를 설정하였으나 세 실험 모두 Backdoor 조정집합이 공집합이었으며, 동일한 추정값이 제공되었음.
+
+사용자는 세 실험 모두 Backdoor 추정 방법을 사용하였고 조정집합이 공집합이라는 공통점을 바탕으로, F에 의한 교란효과가 조정되지 않았으므로 단순 비교와 유사한 결과가 나타난 것으로 판단하였음.
+
+다만 조정집합이 공집합이라는 사실만으로 동일한 추정값이 산출되는 구체적인 계산 원리까지 확신하지는 못하였음.
+
+기존 과제 B에서 확인한 단순 비교 참고값은 약 +0.19052였으며, GLM 및 Linear Regression의 추정값은 약 +0.191093이었음. 따라서 단순 비교와 유사한 결과이지만 완전히 동일한 계산이라고 단정하지 않음.
+
+#### 2.4.5 추정 결과 해석에 활용한 사전지식
+
+사용자는 DoWhy의 출력만으로 세 실험의 추정 결과가 동일하게 나타난 이유를 이해한 것이 아니라, 이전 실습에서 습득한 지식을 바탕으로 해석하였음.
+
+사용자가 가지고 있던 사전지식 및 실습 경험은 다음과 같음.
+
+| 사전지식 및 경험 | 이번 결과 해석에 활용된 부분 |
+|---|---|
+| 데이터 생성 조건 | 실제 데이터에서 F에 의한 영향이 그대로 존재함을 인지 |
+| 변수별 역할 | 실제 데이터 생성 과정에서의 역할과 변경된 DAG에서의 역할 구분 |
+| 교란변수 개념 | F가 조정되지 않았을 때 교란효과가 남아 있을 가능성을 판단 |
+| 단순 관측과 Backdoor 조정의 수학적 차이 | 조정집합이 공집합인 경우 단순 비교와 유사한 결과를 예상 |
+| 데이터를 이용한 직접 계산 경험 | 추정값과 조정 여부의 관계를 해석하는 데 활용 |
+
+사용자는 이러한 사전지식을 바탕으로 결과를 해석하였으나, 자신의 해석이 동일한 추정값이 산출된 정확한 이유인지 확신하지는 못하였음.
+
+DoWhy에서 Backdoor 식별에 필요한 가정과 estimand에 대한 설명은 제공하였으나, 사용자는 해당 설명만으로 현재 추정값이 산출된 이유나 세 실험의 결과가 동일하게 나타난 이유를 해석하기는 어렵다고 판단하였음.
+
+#### 2.4.6 여러 실험 결과의 비교 및 사용자 판단
+
+이번 실습에서는 서로 다른 DAG에 대한 식별 및 추정 결과를 각각 실행한 후 사용자가 직접 비교하였음.
+
+DoWhy는 각 실험에 대한 식별 결과와 추정 결과를 제공하였으나, 이번 실행 방식에서는 여러 DAG의 변경 사항과 조정집합 및 추정값의 차이를 연결하여 설명하는 결과는 확인되지 않았음.
+
+사용자는 각 실험의 결과를 대조하여 동일한 Backdoor 추정 방법을 사용하였으며 조정집합이 모두 공집합이라는 공통점을 확인하였음. 이후 해당 공통점과 추정값 사이의 관계는 기존 지식을 활용하여 직접 해석하였음.
+
+따라서 개별 실험의 결과를 확인하는 데 필요한 정보는 제공되었으나, 서로 다른 인과구조에서 동일한 추정값이 나타난 이유를 비교하고 해석하는 과정은 사용자가 직접 수행하였음.
+
+#### 2.4.7 추정 결과의 신뢰 여부에 대한 사용자 판단
+
+이전 실습과 동일하게 사용자는 추정 단계에서 제공된 결과만으로 인과효과의 신뢰 여부를 판단하기 어렵다고 생각하였음.
+
+추정 결과의 신뢰 여부는 검증(Refute) 단계까지 진행한 후 판단해야 한다는 입장이었음. 이전 실습에서도 동일한 판단을 하였으므로 간략하게 기록함.
+
+#### 2.4.8 명세서 요구 사항에 대한 답변 — 추정 결과가 +0.191로 나오는가?
+
+GLM과 Linear Regression 모두 약 +0.191093이라는 추정값을 제공하였으며, 명세서에서 제시한 비교 수치와 일치하였음.
+
+실제 교란변수인 F를 매개변수로 잘못 설정하였음에도 식별 및 추정이 정상적으로 수행되었음.
+
+확인한 추정 출력에서는 식별에 필요한 가정과 실제 추정 모형, 추정값 및 p-value가 제공되었으나, 잘못된 DAG로 인해 F가 조정되지 않았다는 구체적인 설명이나 앞선 양립성 검사 결과와 연결된 경고는 확인되지 않았음.
+
+사용자는 데이터 생성 조건과 교란변수에 대한 기존 지식을 활용하여 F의 교란효과가 제거되지 않은 결과일 가능성을 판단하였음.

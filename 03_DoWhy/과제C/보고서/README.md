@@ -1073,3 +1073,124 @@ GLM에서는 경고와 함께 추정값 0이 제공되었고, IPW에서는 확�
 | 조정집합 선택 옵션 | [DoWhy v0.14 — BackdoorAdjustment](https://www.pywhy.org/dowhy/v0.14/_modules/dowhy/causal_identifier/auto_identifier.html#BackdoorAdjustment) | 에이전트 확인, 사용자 직접 확인 여부 미확인 |
 | 자동 식별 시 결과변수 제외 | [DoWhy v0.14 — identify_backdoor()](https://www.pywhy.org/dowhy/v0.14/_modules/dowhy/causal_identifier/auto_identifier.html#identify_backdoor) | 에이전트 확인, 사용자 미확인 |
 | 효율적인 조정집합 선택 | [Finding optimal adjustment sets](https://www.pywhy.org/dowhy/v0.9/example_notebooks/dowhy_efficient_backdoor_example.html) | 에이전트 확인, 사용자 직접 확인 여부 미확인 |
+
+## 4. 순환 그래프를 입력한 경우
+
+**기록일: 2026년 12월 25일**
+
+### 명세서 요구 사항
+
+[지시서 §5.7 ④](../../../00_명세서/tool_survey_task_brief.pdf): 순환 그래프 만들기(T → Y → T) — 거부하는가? 어떤 메시지로?
+
+### 핵심 수행 항목
+
+| 구분 | 확인할 내용 |
+|---|---|
+| 핵심 | 순환 그래프를 입력하면 실행을 거부하는가 |
+| 핵심 | 어느 단계에서 순환 구조를 발견하는가 |
+| 핵심 | 어떤 오류 메시지를 제공하는가 |
+| 핵심 | 사용자가 제공된 메시지만으로 문제를 이해하고 수정할 수 있는가 |
+
+### 4.1 Model
+
+#### 4.1.1 실행 전 사용자 예상
+
+사용자는 DAG가 비순환 방향 그래프라는 사실을 이미 알고 있었으므로, 순환 구조를 입력하면 Model 단계에서 오류가 발생할 것으로 예상하였음.
+
+다만 DoWhy에서 실제로 해당 조건을 검사하는지는 알지 못하였음.
+
+#### 4.1.2 실행 코드 및 결과
+
+정상적인 과제 A의 DAG에 Y → T 엣지를 추가하여 순환 그래프를 구성하였음.
+
+```python
+from dowhy import CausalModel
+
+dag = """
+digraph {
+    F -> T;
+    F -> Y;
+    A -> T;
+    S -> Y;
+    T -> Y;
+    Y -> T;
+}
+"""
+
+model = CausalModel(
+    data=df,
+    treatment="T",
+    outcome="Y",
+    graph=dag,
+)
+
+model.view_model()
+```
+
+![순환 그래프 입력 코드 및 Model 출력 결과](images/experiment04_model.webp)
+
+사용자의 예상과 달리 Model에서 순환 그래프의 입력이 거부되지 않았으며, T와 Y 사이에 순환 관계가 포함된 그래프가 정상적으로 출력되었음.
+
+확인한 출력에서는 순환 구조에 대한 별도의 경고나 오류가 발생하지 않았음.
+
+### 4.2 Identify
+
+#### 4.2.1 실행 코드 및 결과
+
+```python
+identified_estimand = model.identify_effect()
+print(identified_estimand)
+```
+
+![Identify 실행 및 오류 메시지](images/experiment04_identify.webp)
+
+Identify 단계에서 다음과 같은 오류가 발생하여 식별이 중단되었음.
+
+```text
+NetworkXError: graph should be directed acyclic
+```
+
+그래프는 방향성이 있으면서 순환이 없어야 한다는 메시지가 제공되었음.
+
+#### 4.2.2 오류 메시지 제공 범위
+
+| 제공 정보 | 결과 |
+|---|---|
+| 잘못된 그래프 입력에 대한 오류 | 제공 |
+| 비순환 그래프 조건에 대한 안내 | 제공 |
+| 오류가 발생한 소스코드 위치 | 제공 |
+| 문제가 발생한 노드 목록 | 확인되지 않음 |
+| 구체적인 순환 경로 | 확인되지 않음 |
+| 수정하거나 제거해야 하는 엣지 안내 | 확인되지 않음 |
+
+사용자는 최초 오류 해석 과정에서 Traceback에 표시된 다음 주석을 보고 문제가 발생한 노드도 제공된 것으로 판단하였음.
+
+```python
+# contains -> and <-> edges from starting node T
+forward_deque = deque([])
+```
+
+그러나 해당 내용은 오류가 발생한 위치 주변의 소스코드 주석이며, 현재 그래프에서 문제가 발생한 순환 경로를 직접 안내하는 메시지는 아님.
+
+### 4.3 오류 메시지에 대한 사용자 경험
+
+사용자는 DAG가 비순환 그래프라는 사전지식을 가지고 있었기 때문에 오류 메시지 자체의 의미를 이해할 수 있었음.
+
+다만 이번 실험보다 복잡한 그래프를 사용하였다면, 해당 메시지만으로 어떤 노드 사이의 경로에서 순환이 발생하였는지 파악하기 어려웠을 것으로 판단하였음.
+
+또한 Model은 사용자가 그래프를 입력하는 단계이므로, Identify까지 진행한 이후 오류를 알려주는 것보다 Model 단계에서 순환 구조에 대한 오류를 제공하는 것이 적절하다고 생각하였음.
+
+**@@ 오류 메시지를 통해 위반한 그래프의 조건은 이해할 수 있었으나, 실제 문제가 발생한 경로와 수정해야 하는 부분은 사용자가 직접 찾아야 했음. 또한 잘못된 그래프를 입력하는 시점이 아닌 이후 식별 단계에서 오류가 발생하였음. @@**
+
+### 4.4 명세서 요구 사항에 대한 답변 — 순환 그래프를 거부하는가?
+
+| 수행 단계 | 실행 결과 | 순환 구조에 대한 안내 |
+|---|---|---|
+| Model | 성공 | 없음 |
+| Identify | 실패 | 비순환 그래프 조건에 대한 오류 제공 |
+
+DoWhy는 Model에서 순환 그래프의 입력을 허용하였으나, Identify 단계에서 `NetworkXError`를 발생시켜 식별을 중단하였음.
+
+사용자는 기존 사전지식을 활용하여 오류 메시지의 의미를 해석할 수 있었으나, 복잡한 그래프에서 문제가 발생한 구체적인 경로까지 파악하기에는 제공되는 정보가 부족할 것으로 판단하였음.
+
+Identify에서 실행이 중단되었으며, 이후 Estimate와 Refute는 수행하지 않았음. 이번 실험에서는 데이터와 DAG의 통계적 양립성이 아닌 그래프의 구조적 조건 위반에 대한 거부 여부를 조사하였으므로 별도의 양립성 검사는 수행하지 않았음.

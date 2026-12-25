@@ -412,6 +412,8 @@ DAG와 데이터의 불일치 가능성이 확인되었을 때 사용자가 현�
 
 특히 현재 DAG를 기준으로 올바르게 식별 및 추정이 수행되는 것과 사용자가 설정한 DAG 자체가 올바른 것은 구분되어야 함. 이에 각 단계에서 실제로 제공되는 정보의 범위와 사용자가 기존 지식을 바탕으로 직접 해석하고 판단해야 하는 범위를 조사함.
 
+![실험 ②의 핵심 조사 구조 및 단계별 사용자 판단](images/experiment02_research_flow.webp)
+
 ### 2.1 Model
 
 과제 A 데이터는 변경하지 않고 F → T를 T → F로 반전하여 F를 매개변수로 설정하였다.
@@ -623,6 +625,8 @@ identified_estimand = model.identify_effect()
 # 식별 결과 확인
 print(identified_estimand)
 ```
+
+![실험 ② Identify 실행 및 식별 결과](images/2026-12-22_07_identify.png)
 
 | 확인 항목 | 결과 |
 |---|---|

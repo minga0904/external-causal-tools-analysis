@@ -1383,3 +1383,114 @@ IV에서는 도구변수 A와 처치변수 T의 관계를 유지할 필요가 �
 | IV 추정에 대한 Placebo 실행 예제 및 옵션 | [DoWhy Simple IV Example — v0.6](https://www.pywhy.org/dowhy/v0.6/example_notebooks/dowhy-simple-iv-example.html) | 확인 | 확인 |
 | `permute` 옵션의 작동 방식 및 IV 적용 조건 | [placebo_treatment_refuter.py — v0.14](https://www.pywhy.org/dowhy/v0.14/_modules/dowhy/causal_refuters/placebo_treatment_refuter.html), `_refute_once()`, `refute_placebo_treatment()` | 확인 | 미확인 |
 | 이전 Backdoor Placebo의 `permute` 사용 여부 | [과제 A 실습 노트북](https://github.com/minga0904/external-causal-tools-analysis/blob/main/03_DoWhy/과제A/코드/과제%20A%20실습1.ipynb) | 확인 | 이번 재확인 여부 미확인 |
+
+### 6.13 IV Placebo Treatment 검증 실행
+
+**기록일: 2026년 12월 26일**
+
+#### 6.13.1 `permute` 옵션 지정 여부에 따른 실행 결과
+
+IV 추정에서 `placebo_type="permute"` 옵션의 지정 여부에 따라 실행 결과가 어떻게 달라지는지 확인하였음.
+
+##### (1) `placebo_type` 옵션 생략
+
+```python
+logging.disable(logging.INFO)
+
+try:
+    placebo_refutation_iv = model.refute_estimate(
+        identified_estimand,
+        estimate_iv,
+        method_name="placebo_treatment_refuter",
+        random_state=0,
+    )
+    print(placebo_refutation_iv)
+finally:
+    logging.disable(logging.NOTSET)
+```
+
+실행 결과 다음과 같은 오류가 발생하였음.
+
+```text
+ValueError: Only placebo_type='permute' is supported for creating placebo for instrumental variable estimation methods.
+```
+
+IV 추정에서는 `permute` 옵션을 지정하지 않은 상태에서 Placebo 검증을 실행할 수 없음을 확인하였음.
+
+##### (2) `placebo_type="permute"` 옵션 지정
+
+```python
+logging.disable(logging.INFO)
+
+try:
+    placebo_refutation_iv_permute = model.refute_estimate(
+        identified_estimand,
+        estimate_iv,
+        method_name="placebo_treatment_refuter",
+        placebo_type="permute",
+        random_state=0,
+    )
+    print(placebo_refutation_iv_permute)
+finally:
+    logging.disable(logging.NOTSET)
+```
+
+공식 IV 예제에서 확인한 옵션을 지정한 결과 정상적으로 검증을 수행할 수 있었음.
+
+![IV Placebo 검증의 옵션 생략 및 지정에 따른 실제 실행 결과](images/2026-12-26_iv_placebo_comparison.webp)
+
+*그림 — IV Placebo 검증의 옵션 생략 및 지정에 따른 실제 실행 결과*
+
+##### (3) 실행 결과 비교
+
+| 항목 | 옵션 생략 | `permute` 지정 |
+|---|---|---|
+| 실행 여부 | 실패 | 성공 |
+| 오류 메시지 | ValueError | 없음 |
+| Estimated effect | - | +0.103343 |
+| New effect | - | +0.002550 |
+| p-value | - | 0.86 |
+
+#### 6.13.2 오류 메시지의 정보 제공 및 사용자 해결 가능 여부
+
+DoWhy에서는 `permute` 옵션을 생략한 경우 IV 추정에 사용할 수 있는 Placebo 옵션을 오류 메시지에서 직접 안내하였음.
+
+사용자는 이전 공식 예제나 에이전트의 설명을 확인하지 않았더라도, 해당 오류 메시지만으로 추가해야 하는 옵션과 설정값을 바로 파악하고 코드를 수정할 수 있었을 것으로 판단하였음.
+
+다만 IV 추정에서 해당 옵션만 사용할 수 있는 이유와 내부 작동 방식에 대한 설명은 오류 메시지에서 확인되지 않았음.
+
+해당 옵션이 필요한 이유는 앞서 진행한 에이전트의 소스코드 분석 및 설명을 통해 이해한 내용임.
+
+| 확인 항목 | 사용자 판단 |
+|---|---|
+| 오류 원인 파악 | 가능 |
+| 수정해야 하는 옵션명 확인 | 가능 |
+| 올바른 옵션값 확인 | 가능 |
+| 오류 메시지만으로 코드 수정 | 가능할 것으로 판단 |
+| 해당 옵션이 필요한 이유 이해 | 어려움 |
+
+이전 과제 B의 미관측 공통원인 검증에서는 오류 메시지에 표시된 정보만으로 실제 수정해야 하는 코드 옵션을 파악하지 못하였음.
+
+반면 이번 Placebo 검증에서는 수정해야 하는 옵션명과 설정값이 오류 메시지에 직접 표시되었으므로, 오류 해결에 필요한 안내는 충분하였다고 판단하였음.
+
+**@@ 오류 메시지를 통해 실행 오류를 해결하는 것은 가능하였으나, 추정 방법에 따라 해당 옵션이 필요한 이유까지 이해하기는 어려웠음. @@**
+
+#### 6.13.3 Backdoor와 IV 검증의 결과 제공 방식 비교
+
+| 비교 항목 | Backdoor Placebo | IV Placebo |
+|---|---|---|
+| 검증 시 변경되는 변수¹ | T | A와 T |
+| 검증 방법명 출력 | 제공 | 제공 |
+| Estimated effect | 제공 | 제공 |
+| New effect | 제공 | 제공 |
+| p-value | 제공 | 제공 |
+| 검증에 사용된 변수 및 변경 과정 | 확인되지 않음 | 확인되지 않음 |
+| 추정 방법에 따른 검증 방식의 차이 | 확인되지 않음 | 확인되지 않음 |
+
+¹ 내부 작동 방식은 앞선 6.10.4의 공식 소스코드 추가 확인 결과를 바탕으로 비교하였음.
+
+IV Placebo 검증에서는 이전 Backdoor 검증과 동일한 형식의 결과가 제공되었음.
+
+사용자는 앞서 에이전트의 설명을 통해 IV에서는 A와 T의 행 순서를 함께 변경한다는 사실을 알게 되었으나, 실제 검증 출력만으로는 해당 처리 과정이나 기존 Backdoor 검증과의 차이를 확인할 수 없었음.
+
+**@@ 추정 방법에 따라 검증의 내부 처리 방식이 달라졌음에도, 기본 출력에서 제공되는 정보는 이전 Backdoor 검증과 동일하였음. @@**
